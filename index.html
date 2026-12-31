@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Feliz Año Nuevo 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff3d6;font-family:'Cormorant Garamond',Georgia,serif;text-align:center}
+canvas{display:block;touch-action:none}
+h1{font:400 2.7rem/1.15 'Great Vibes',cursive;margin:0;color:#ffe6ad;text-shadow:0 0 8px #ffb347,0 0 30px #ff7a30}
+.caja{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(82vw,350px);padding:28px 20px;border:1px solid #ffd58a55;border-radius:20px;background:#0a0612e8;box-shadow:0 0 70px #ff9a3c44;font-size:1.3rem}
+button{font:inherit;padding:11px 26px;border:0;border-radius:30px;background:linear-gradient(90deg,#ffe2a0,#ff9f55);color:#2a1205}
+#titulo{position:fixed;width:100%;top:calc(16px + env(safe-area-inset-top));pointer-events:none}
+#ayuda{position:fixed;width:100%;bottom:calc(14px + env(safe-area-inset-bottom));font-size:15px;opacity:.75;pointer-events:none}
+.v{position:fixed;left:0;top:0;width:128px;font-size:15px;line-height:1.15;cursor:pointer;text-shadow:0 0 3px #000,0 0 7px #000,0 0 15px #ff9a3d;will-change:transform,opacity}
+.v small{display:block;font-size:11px;color:#ffc778}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="caja" id="inicio"><h1>Feliz Año Nuevo 2027</h1><p>Un universo para empezar juntos</p><button id="entrar">Entrar al universo</button></div>
+<h1 id="titulo" hidden>Feliz Año Nuevo<br>2027</h1>
+<div id="versos" hidden></div>
+<div id="ayuda" hidden>Desliza para explorar y toca el cielo para crear galaxias</div>
+<div class="caja" id="lector" hidden><p id="texto"></p><button id="cerrar">Volver</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+// ===== TUS VERSÍCULOS (Reina-Valera 1909) =====
+const V=[
+["Jehová te bendiga, y te guarde","Números 6:24-26","Jehová te bendiga, y te guarde: Haga resplandecer Jehová su rostro sobre ti, y haya de ti misericordia: Jehová alce á ti su rostro, y ponga en ti paz."],
+["Pensamientos de paz, y no de mal","Jeremías 29:11","Porque yo sé los pensamientos que tengo acerca de vosotros, dice Jehová, pensamientos de paz, y no de mal, para daros el fin que esperáis."],
+["Nuevas son cada mañana","Lamentaciones 3:22-23","Es por la misericordia de Jehová que no somos consumidos, porque nunca decayeron sus misericordias. Nuevas son cada mañana; grande es tu fe."],
+["No temas, que yo soy contigo","Isaías 41:10","No temas, que yo soy contigo; no desmayes, que yo soy tu Dios que te esfuerzo: siempre te ayudaré, siempre te sustentaré con la diestra de mi justicia."],
+["Esfuérzate y sé valiente","Josué 1:9","Mira que te mando que te esfuerces y seas valiente: no temas ni desmayes, porque Jehová tu Dios será contigo en donde quiera que fueres."],
+["Las muchas aguas no podrán apagar el amor","Cantares 8:7","Las muchas aguas no podrán apagar el amor, ni lo ahogarán los ríos."],
+["El bien y la misericordia me seguirán","Salmos 23:6","Ciertamente el bien y la misericordia me seguirán todos los días de mi vida: y en la casa de Jehová moraré por largos días."],
+["Fíate de Jehová de todo tu corazón","Proverbios 3:5-6","Fíate de Jehová de todo tu corazón, y no estribes en tu prudencia. Reconócelo en todos tus caminos, y él enderezará tus veredas."],
+["Tu salida y tu entrada guardará","Salmos 121:8","Jehová guardará tu salida y tu entrada, desde ahora y para siempre."],
+["He aquí que yo hago cosa nueva","Isaías 43:19","He aquí que yo hago cosa nueva; presto saldrá á luz: ¿no la sabréis? Otra vez pondré camino en el desierto, y ríos en la soledad."]];
+
+const T=THREE,$=i=>document.getElementById(i),R=Math.random,TAU=Math.PI*2,G=()=>(R()+R()+R()-1.5)/1.5;
+const ren=new T.WebGLRenderer({antialias:false}),dpr=Math.min(devicePixelRatio,1.75);
+ren.setPixelRatio(dpr);document.body.appendChild(ren.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,1,.1,1000);scene.add(cam);
+const comp=new T.EffectComposer(ren),pase=new T.RenderPass(scene,cam);comp.addPass(pase);
+comp.addPass(new T.UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.95,.6,.18));
+
+const U={t:{value:0},px:{value:1}};
+function material(att,rot){return new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+vertexShader:`attribute float sz;attribute vec3 col;uniform float t,px;varying vec3 c;varying float g;
+void main(){vec3 p=position;g=step(9.,sz);
+${rot?'float r=length(p.xz),a=atan(p.z,p.x)+t*.22/(r*.35+1.);p.x=cos(a)*r;p.z=sin(a)*r;':''}
+vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;
+gl_PointSize=${att?'max(sz*px/-m.z,3.)':'max(3.,sz*(.65+.35*sin(t*2.5+position.x*7.)))'};
+c=col${att?'':'*(.6+.4*sin(t*1.7+position.y*3.))'};}`,
+fragmentShader:`varying vec3 c;varying float g;void main(){vec2 q=abs(gl_PointCoord-.5)*2.;float d=length(q);
+float a=${att?'pow(max(0.,1.-d),1.6)':'exp(-d*d*9.)+.25*pow(max(0.,1.-d),2.)+g*(exp(-q.x*22.)*max(0.,1.-q.y)+exp(-q.y*22.)*max(0.,1.-q.x))'};
+gl_FragColor=vec4(c,a);}`})}
+function nube(n,f,mat){const p=new Float32Array(n*3),c=new Float32Array(n*3),s=new Float32Array(n);
+for(let i=0;i<n;i++){const [v,k,z]=f(i);p.set(v,i*3);c.set([k.r,k.g,k.b],i*3);s[i]=z}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('col',new T.BufferAttribute(c,3));g.setAttribute('sz',new T.BufferAttribute(s,1));
+const o=new T.Points(g,mat);o.frustumCulled=false;return o}
+const C=h=>new T.Color(h);
+
+// galaxia espiral: núcleo cálido, brazos azules, nebulosas rosas
+const galaxia=nube(55000,i=>{
+ const nucleo=i<11000,r=nucleo?2.8+Math.abs(G())*2.6:2.6+Math.pow(R(),1.3)*8.5;
+ const a=nucleo?R()*TAU:(i%2)*Math.PI+Math.log(r)*3.3+G()*(i%5?.7:2.2);
+ const rosa=!nucleo&&R()<.025,k=C(nucleo?0xffc988:rosa?0xff4f8b:0x7fa9ff);
+ if(!nucleo&&!rosa)k.lerp(C(0xfff0dd),Math.max(0,1-r/6));
+ k.multiplyScalar(nucleo?.22:.36+R()*.72);
+ return [[Math.cos(a)*r+G()*.3,G()*(nucleo?.7:.3),Math.sin(a)*r+G()*.3],k,rosa?.3:R()<.008?.28:.04+R()*.07]},material(true,true));
+scene.add(galaxia);
+
+const ruido=`float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
+const vs=`varying vec3 q;void main(){q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+// cielo con Vía Láctea: nubes de estrellas y polvo oscuro
+const via=`float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+1.),f.x),f.y),f.z);}
+float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n3(p);p*=2.1;a*=.5;}return v;}
+vec3 via(vec3 d){float y=dot(d,normalize(vec3(.35,1.,-.3)));float banda=exp(-y*y*16.),nube=fbm(d*6.),polvo=smoothstep(.46,.66,fbm(d*11.+3.))*exp(-y*y*80.);
+vec3 c=mix(vec3(.25,.38,.75),vec3(1.,.72,.48),smoothstep(.35,.7,fbm(d*3.+7.)))*banda*nube*nube*1.05*(1.-.9*polvo);
+c+=vec3(.5,.12,.35)*banda*pow(fbm(d*4.+11.),4.)*1.4;
+vec3 g=d*190.,i=floor(g);if(h3(i)>.93-banda*.09){vec3 o=.3+.4*vec3(h3(i+7.),h3(i+13.),h3(i+29.));
+c+=mix(vec3(.72,.83,1.),vec3(1.,.87,.68),h3(i+3.))*(1.-smoothstep(0.,.3,length(g-i-o)))*(.35+h3(i+5.))*(1.-polvo*.8);}return c;}`;
+scene.add(new T.Mesh(new T.SphereGeometry(400,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:vs,
+fragmentShader:'varying vec3 q;'+via+'void main(){gl_FragColor=vec4(via(normalize(q)),1.);}'})));
+
+// agujero negro: la luz se curva alrededor
+const hoyo=`vec4 hoyo(vec3 x,vec3 v){x+=v*max(0.,-dot(x,v)-13.);vec3 L=cross(x,v),c=vec3(0.);float h2=dot(L,L),vis=1.,rm=99.;
+for(int i=0;i<110;i++){float r=length(x);rm=min(rm,r);if(r<1.)return vec4(c,1.);if(r>14.&&dot(x,v)>0.)break;
+float dt=clamp((r-.8)*.1,.04,1.);v-=1.5*h2*x/pow(r,5.)*dt;vec3 y=x+v*dt;
+if(x.y*y.y<0.){vec3 z=mix(x,y,x.y/(x.y-y.y));float d=length(z.xz);if(d>2.1&&d<9.){
+float a=atan(z.z,z.x)+t*7./pow(d,1.5);vec3 q=vec3(cos(a),sin(a),0.);
+float f=n3(q*2.2+vec3(0.,0.,d*3.))*.6+n3(q*6.+vec3(0.,0.,d*9.))*.4;
+float k=smoothstep(2.1,2.7,d)*(1.-smoothstep(4.,9.,d));
+float dop=1.+.65*dot(normalize(vec3(-z.z,0.,z.x)),normalize(v));
+c+=vis*mix(vec3(1.,.32,.04),vec3(1.,.93,.8),clamp((4.8-d)/2.4,0.,1.))*k*(f*f*2.6+.2)*dop;vis*=1.-k*clamp(f*1.5,0.,.95);}}
+x=y;}
+c+=vis*vec3(1.,.78,.48)*exp(-abs(rm-1.56)*16.)*.8;return vec4(c,1.-vis);}`;
+const anillo=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+vertexShader:'varying vec3 w;void main(){vec4 m=modelMatrix*vec4(position,1.);w=m.xyz;gl_Position=projectionMatrix*viewMatrix*m;}',
+fragmentShader:'uniform float t;varying vec3 w;'+via+hoyo+'void main(){vec3 o=cameraPosition/.55,d=normalize(w-cameraPosition);if(length(cross(o,d))>10.)discard;gl_FragColor=hoyo(o,d);}'}));
+anillo.renderOrder=1;scene.add(anillo);
+
+// estrellas y galaxias lejanas
+const fondo=()=>{const v=new T.Vector3(G(),G(),G()).normalize();return v.multiplyScalar(300)};
+scene.add(nube(9000,i=>{let v=fondo();if(i>3000){const a=R()*TAU;v.set(Math.cos(a),Math.cos(a)*.5+G()*.18,Math.sin(a)).normalize().multiplyScalar(300)}
+ return [v.toArray(),C([0xffffff,0xbcd4ff,0xffe0b0][i%3]).multiplyScalar(.35+R()*.65),(R()<.012?15:2.8+R()*R()*4)*dpr]},material(false,false)));
+function lejana(tono){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.scale(2,2);x.globalCompositeOperation='lighter';
+ const luz=(px,py,r,col)=>{const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)};
+ luz(128,128,110,`hsla(${tono},80%,60%,.18)`);
+ for(let i=0;i<5000;i++){const r=6+Math.pow(R(),1.3)*108,a=(i%2)*Math.PI+Math.log(r)*3.2+G()*(i%4?.6:2.4),px=128+Math.cos(a)*r,py=128+Math.sin(a)*r;
+  if(i%70==0)luz(px,py,7,i%140?'rgba(255,110,170,.35)':'rgba(130,180,255,.35)');
+  x.fillStyle=`hsla(${r<35?38:tono},90%,${70+R()*28}%,${(1-r/120)*.8})`;x.beginPath();x.arc(px,py,R()<.02?1.4:.7,0,TAU);x.fill()}
+ luz(128,128,34,'rgba(255,240,210,.95)');return new T.CanvasTexture(c)}
+const tex=[215,225,265,320,200,30].map(lejana),extra=[];
+function galaxiaEn(pos,esc){const s=new T.Sprite(new T.SpriteMaterial({map:tex[R()*6|0],blending:T.AdditiveBlending,transparent:true,depthWrite:false,rotation:R()*TAU,opacity:.9}));
+ s.position.copy(pos);s.scale.set(esc,esc*(.3+R()*.6),1);scene.add(s);return s}
+for(let i=0;i<34;i++){const y=1-(i+.5)/17,r=Math.sqrt(1-y*y),a=i*2.4;
+ galaxiaEn(new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r).multiplyScalar(170+R()*90),14+R()*R()*42)}
+
+// fuegos artificiales con cohete, gravedad y estela
+const N=220,L=8,fuegos=[];
+for(let j=0;j<5;j++){const o=nube(N*L,i=>[[0,0,0],C(0),.34*(1-(i%L)/L)+.05],material(true,false));o.renderOrder=2;cam.add(o);fuegos.push({o,t0:j*.9,d:[]})}
+function lanzar(f,t){const a=cam.aspect;f.t0=t;f.x=(R()-.5)*34*a;f.y=5+R()*9;f.k=C().setHSL([.11,.93,.58,.02,.78][R()*5|0],1,.65);
+ f.d=Array.from({length:N},()=>{const v=new T.Vector3(G(),G(),G()).normalize();return v.multiplyScalar(9+R()*3)})}
+function animarFuegos(t){fuegos.forEach(f=>{const e=t-f.t0;if(e<0)return;if(e>3.6||!f.d.length){lanzar(f,t+R()*(f.d.length?.8:3.5));return}
+ const p=f.o.geometry.attributes.position,c=f.o.geometry.attributes.col;
+ for(let i=0;i<N*L;i++){const s=i/L|0,j=i%L,u=e-1-j*.045;let x=f.x,y,z=-40,b=0;
+  if(e<1){y=f.y-22*(1-e+j*.015)**2;b=s?0:1-j/L}
+  else{const w=Math.max(u,0),d=(1-Math.exp(-2*w))/2,v=f.d[s];x+=v.x*d;y=f.y+v.y*d-1.3*w*w;z+=v.z*d;
+   b=u<0?0:Math.max(0,1-(e-1)/2.5)*(1-j/L)*(e>2&&R()<.3?2:1)}
+  p.setXYZ(i,x,y,z);c.setXYZ(i,f.k.r*b,f.k.g*b,f.k.b*b)}
+ p.needsUpdate=c.needsUpdate=true})}
+
+// viaje en 3D al agujero negro
+const viaje=new T.Scene(),uv={t:U.t,p:{value:0},res:{value:new T.Vector2()}};
+viaje.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:uv,vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}'})));
+viaje.children[0].material.fragmentShader=`uniform float t,p;uniform vec2 res;`+ruido+via+hoyo+`
+vec3 gx(vec2 v,float g,vec3 tinte){v=mat2(cos(g),-sin(g),sin(g),cos(g))*v;v.y*=2.2;float r=length(v)+.001,a=atan(v.y,v.x);
+float brazo=pow(.5+.5*cos(2.*a-9.*log(r)+t*.2),2.);return tinte*exp(-r*11.)*(.2+brazo)*(.8+.4*n(v*40.))*1.6+vec3(1.,.9,.7)*exp(-r*45.);}
+void main(){vec2 u=(gl_FragCoord.xy*2.-res)/res.y;float r=length(u),an=atan(u.y,u.x)+p*p*4./(r+.4),R=.05+pow(p,4.)*2.4;
+vec2 w=u*(1.-min(1.,R*R*2./max(r*r,.001)));
+vec3 c=via(normalize(vec3(w.x+t*.02,w.y,-1.1)))*(1.-p*.4);
+c+=gx(w-vec2(-.32,.62),.5,vec3(.45,.65,1.))+gx(w-vec2(.34,-.55),-.8,vec3(1.,.5,.75))+gx((w-vec2(.3,.3))*1.9,2.,vec3(.8,.7,1.));
+for(float i=0.;i<3.;i++){float k=(an/6.2832+.5)*(90.+i*60.),id=floor(k),s=h(vec2(id,i));
+ float z=fract(s*7.+t*(.15+p*1.3)),d=r-z*z*2.2;float l=exp(-abs(d)*(40.-p*34.))*smoothstep(.5,0.,abs(fract(k)-.5))*step(.55,s);
+ c+=mix(vec3(.5,.7,1.),vec3(1.,.75,.4),h(vec2(s,i)))*l*z*1.8;}
+vec2 m=u*2.6/R;if(length(m)<10.){vec3 o=vec3(0.,2.6,24.),up=cross(vec3(1.,0.,0.),normalize(-o));
+vec4 bh=hoyo(o,normalize(vec3(m.x,0.,0.)+m.y*up-o));c=c*(1.-bh.a)+bh.rgb;}
+c+=vec3(1.,.9,.75)*smoothstep(.88,1.,p);gl_FragColor=vec4(c,1.);}`;
+
+const versos=V.map(v=>{const d=document.createElement('div');d.className='v';d.innerHTML=`${v[0]}<small>${v[1]}</small>`;
+ d.onclick=()=>{$('texto').textContent=`“${v[2]}” ${v[1]}`;$('lector').hidden=false};$('versos').appendChild(d);return d});
+let fase=0,t0=0,th=0,ph=1.15,zoom=1;
+$('entrar').onclick=()=>{$('inicio').hidden=true;fase=1;t0=performance.now();pase.scene=viaje};
+$('cerrar').onclick=()=>$('lector').hidden=true;
+const P=new Map(),el=ren.domElement;
+let mov=0;
+el.onpointerdown=e=>{mov=P.size?99:0;el.setPointerCapture(e.pointerId);P.set(e.pointerId,e)};
+el.onpointermove=e=>{const a=P.get(e.pointerId);if(!a)return;mov+=Math.abs(e.clientX-a.clientX)+Math.abs(e.clientY-a.clientY);
+ if(P.size==2){const o=[...P.values()].find(q=>q.pointerId!=e.pointerId);zoom*=Math.hypot(a.clientX-o.clientX,a.clientY-o.clientY)/(Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY)||1)}
+ else{th-=(e.clientX-a.clientX)*.006;ph-=(e.clientY-a.clientY)*.004}
+ ph=Math.max(.3,Math.min(1.5,ph));zoom=Math.max(.35,Math.min(2,zoom));P.set(e.pointerId,e)};
+el.onpointerup=e=>{P.delete(e.pointerId);if(fase!=2||mov>8)return;
+ const d=new T.Vector3(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,.5).unproject(cam).sub(cam.position).normalize();
+ extra.push(galaxiaEn(d.multiplyScalar(150).add(cam.position),22+R()*14));
+ if(extra.length>25){const v=extra.shift();scene.remove(v);v.material.dispose()}};
+el.onpointercancel=e=>P.delete(e.pointerId);
+el.onwheel=e=>zoom=Math.max(.35,Math.min(2,zoom*(e.deltaY>0?1.1:.9)));
+function medir(){const w=innerWidth,h=innerHeight;ren.setSize(w,h);comp.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+ U.px.value=h*dpr/(2*Math.tan(27.5*Math.PI/180));uv.res.value.set(w*dpr,h*dpr)}
+medir();addEventListener('resize',medir);
+const v3=new T.Vector3();
+function cuadro(ms){
+ const t=ms/1000;U.t.value=t;let entra=1;
+ if(fase==1){uv.p.value=Math.min((ms-t0)/6500,1);if(uv.p.value==1){fase=2;t0=ms;pase.scene=scene;$('titulo').hidden=$('versos').hidden=$('ayuda').hidden=false}}
+ if(fase==2){entra=Math.min((ms-t0)/4000,1);th+=.0009}
+ const lejos=Math.max(24,8.5/(.52*Math.min(cam.aspect,1.2)))*zoom*(1+(1-entra)**3*1.5);
+ cam.position.setFromSphericalCoords(lejos,ph,th);cam.lookAt(0,0,0);cam.updateMatrixWorld();anillo.quaternion.copy(cam.quaternion);
+ if(fase==2){animarFuegos(t);
+  versos.forEach((d,i)=>{const a=i*TAU/V.length-t*.08;v3.set(Math.cos(a)*7.5,i%2?3.4:-3,Math.sin(a)*7.5);
+   const cerca=cam.position.distanceTo(v3)<lejos;v3.project(cam);
+   d.style.transform=`translate(${(v3.x+1)*innerWidth/2}px,${(1-v3.y)*innerHeight/2}px) translate(-50%,-50%) scale(${cerca?1:.75})`;
+   d.style.opacity=cerca?entra:entra*.4;d.style.zIndex=cerca?2:1})}
+ comp.render();requestAnimationFrame(cuadro)}
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
